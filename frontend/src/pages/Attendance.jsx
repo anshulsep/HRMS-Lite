@@ -1,8 +1,17 @@
+import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { attendanceApi, employeeApi } from "../api";
-import Alert from "../components/Alert";
-import EmptyState from "../components/EmptyState";
-import Spinner from "../components/Spinner";
+import {
+  HiCalendarDays,
+  HiCheckCircle,
+  HiFunnel,
+  HiXCircle,
+} from "react-icons/hi2";
+import Badge from "../components/ui/Badge";
+import EmptyState from "../components/ui/EmptyState";
+import PageHeader from "../components/ui/PageHeader";
+import { SkeletonTable } from "../components/ui/Skeleton";
+import useToast from "../hooks/useToast";
+import { attendanceApi, employeeApi } from "../services/api";
 
 export default function Attendance() {
   const [employees, setEmployees] = useState([]);
@@ -17,13 +26,13 @@ export default function Attendance() {
   const [endDate, setEndDate] = useState("");
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [alert, setAlert] = useState({ type: "", message: "" });
+  const toast = useToast();
 
   useEffect(() => {
     employeeApi
       .list()
       .then((res) => setEmployees(res.data))
-      .catch(() => setAlert({ type: "error", message: "Failed to load employees" }));
+      .catch(() => toast.error("Failed to load employees"));
   }, []);
 
   const fetchRecords = (empId, start, end) => {
@@ -35,7 +44,7 @@ export default function Attendance() {
     attendanceApi
       .get(empId, params)
       .then((res) => setRecords(res.data))
-      .catch(() => setAlert({ type: "error", message: "Failed to load attendance" }))
+      .catch(() => toast.error("Failed to load attendance"))
       .finally(() => setLoading(false));
   };
 
@@ -52,20 +61,18 @@ export default function Attendance() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!form.employee_id) {
-      setAlert({ type: "error", message: "Please select an employee" });
+      toast.error("Please select an employee");
       return;
     }
     setSubmitting(true);
-    setAlert({ type: "", message: "" });
     try {
       await attendanceApi.mark(form);
-      setAlert({ type: "success", message: "Attendance marked successfully" });
+      toast.success("Attendance marked successfully");
       if (selectedEmployee === form.employee_id) {
         fetchRecords(selectedEmployee, startDate, endDate);
       }
     } catch (err) {
-      const msg = err.response?.data?.detail || "Failed to mark attendance";
-      setAlert({ type: "error", message: msg });
+      toast.error(err.response?.data?.detail || "Failed to mark attendance");
     } finally {
       setSubmitting(false);
     }
@@ -75,140 +82,213 @@ export default function Attendance() {
 
   return (
     <div>
-      <h2 className="text-2xl font-bold mb-6">Attendance Management</h2>
-      <Alert {...alert} onClose={() => setAlert({ type: "", message: "" })} />
+      <PageHeader
+        title="Attendance"
+        description="Track daily employee attendance"
+      />
 
-      <form
-        onSubmit={handleSubmit}
-        className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
-      >
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Employee</label>
-          <select
-            value={form.employee_id}
-            onChange={(e) => setForm((prev) => ({ ...prev, employee_id: e.target.value }))}
-            required
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-          >
-            <option value="">Select employee</option>
-            {employees.map((emp) => (
-              <option key={emp.employee_id} value={emp.employee_id}>
-                {emp.employee_id} - {emp.full_name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-          <input
-            type="date"
-            value={form.date}
-            onChange={(e) => setForm((prev) => ({ ...prev, date: e.target.value }))}
-            required
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-          />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-          <select
-            value={form.status}
-            onChange={(e) => setForm((prev) => ({ ...prev, status: e.target.value }))}
-            className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-          >
-            <option value="Present">Present</option>
-            <option value="Absent">Absent</option>
-          </select>
-        </div>
-        <button
-          type="submit"
-          disabled={submitting}
-          className="bg-blue-600 text-white px-6 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50 transition-colors"
+      {/* Mark Attendance Form */}
+      <div className="glass-panel-solid rounded-2xl p-6 mb-6">
+        <h3 className="text-sm font-semibold text-surface-900 mb-4">
+          Mark Attendance
+        </h3>
+        <form
+          onSubmit={handleSubmit}
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end"
         >
-          {submitting ? "Marking..." : "Mark Attendance"}
-        </button>
-      </form>
-
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-        <h3 className="text-lg font-semibold mb-4">Attendance Records</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 items-end">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Employee</label>
+            <label className="block text-sm font-medium text-surface-700 mb-1.5">
+              Employee
+            </label>
             <select
-              value={selectedEmployee}
-              onChange={(e) => handleEmployeeSelect(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              value={form.employee_id}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, employee_id: e.target.value }))
+              }
+              required
+              className="input-base"
             >
               <option value="">Select employee</option>
               {employees.map((emp) => (
                 <option key={emp.employee_id} value={emp.employee_id}>
-                  {emp.employee_id} - {emp.full_name}
+                  {emp.employee_id} — {emp.full_name}
                 </option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+            <label className="block text-sm font-medium text-surface-700 mb-1.5">
+              Date
+            </label>
             <input
               type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
+              value={form.date}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, date: e.target.value }))
+              }
+              required
+              className="input-base"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">End Date</label>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
-            />
+            <label className="block text-sm font-medium text-surface-700 mb-1.5">
+              Status
+            </label>
+            <div className="flex rounded-xl border border-surface-200 overflow-hidden">
+              {["Present", "Absent"].map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  onClick={() => setForm((prev) => ({ ...prev, status: s }))}
+                  className={`flex-1 flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-medium transition-all ${
+                    form.status === s
+                      ? s === "Present"
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-red-50 text-red-600"
+                      : "bg-white text-surface-500 hover:bg-surface-50"
+                  }`}
+                >
+                  {s === "Present" ? (
+                    <HiCheckCircle className="w-4 h-4" />
+                  ) : (
+                    <HiXCircle className="w-4 h-4" />
+                  )}
+                  {s}
+                </button>
+              ))}
+            </div>
           </div>
-          <button
-            onClick={handleFilter}
-            disabled={!selectedEmployee}
-            className="bg-gray-100 text-gray-700 px-6 py-2 rounded-lg text-sm font-medium hover:bg-gray-200 disabled:opacity-50 transition-colors"
-          >
-            Filter
+          <button type="submit" disabled={submitting} className="btn-primary">
+            {submitting ? "Marking..." : "Mark Attendance"}
           </button>
+        </form>
+      </div>
+
+      {/* Records Viewer */}
+      <div className="glass-panel-solid rounded-2xl overflow-hidden">
+        <div className="p-6 border-b border-surface-100">
+          <h3 className="text-sm font-semibold text-surface-900 mb-4">
+            Attendance Records
+          </h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+            <div>
+              <label className="block text-sm font-medium text-surface-700 mb-1.5">
+                Employee
+              </label>
+              <select
+                value={selectedEmployee}
+                onChange={(e) => handleEmployeeSelect(e.target.value)}
+                className="input-base"
+              >
+                <option value="">Select employee</option>
+                {employees.map((emp) => (
+                  <option key={emp.employee_id} value={emp.employee_id}>
+                    {emp.employee_id} — {emp.full_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-surface-700 mb-1.5">
+                Start Date
+              </label>
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="input-base"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-surface-700 mb-1.5">
+                End Date
+              </label>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="input-base"
+              />
+            </div>
+            <button
+              onClick={handleFilter}
+              disabled={!selectedEmployee}
+              className="btn-secondary"
+            >
+              <HiFunnel className="w-4 h-4" />
+              Filter
+            </button>
+          </div>
         </div>
 
         {!selectedEmployee ? (
-          <EmptyState message="Select an employee to view attendance records." />
+          <EmptyState
+            icon={HiCalendarDays}
+            message="Select an employee to view their attendance records."
+          />
         ) : loading ? (
-          <Spinner />
+          <div className="p-6">
+            <SkeletonTable rows={4} cols={2} />
+          </div>
         ) : records.length === 0 ? (
-          <EmptyState message="No attendance records found." />
+          <EmptyState
+            icon={HiCalendarDays}
+            message="No attendance records found for this employee."
+          />
         ) : (
           <>
-            <div className="mb-4 text-sm text-gray-600">
-              Total present days: <span className="font-semibold text-green-600">{presentCount}</span>{" "}
-              / {records.length}
+            <div className="px-6 py-3 bg-surface-50/50 border-b border-surface-100 flex items-center gap-6 text-sm">
+              <span className="text-surface-500">
+                Total records:{" "}
+                <span className="font-semibold text-surface-900">{records.length}</span>
+              </span>
+              <span className="text-surface-500">
+                Present days:{" "}
+                <span className="font-semibold text-emerald-600">{presentCount}</span>
+              </span>
+              <span className="text-surface-500">
+                Absent days:{" "}
+                <span className="font-semibold text-red-600">
+                  {records.length - presentCount}
+                </span>
+              </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-gray-50 text-gray-600 uppercase text-xs">
-                  <tr>
-                    <th className="px-6 py-3 text-left">Date</th>
-                    <th className="px-6 py-3 text-left">Status</th>
+                <thead>
+                  <tr className="border-b border-surface-100">
+                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                      Date
+                    </th>
+                    <th className="px-6 py-3.5 text-left text-xs font-semibold text-surface-500 uppercase tracking-wider">
+                      Status
+                    </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {records.map((rec) => (
-                    <tr key={rec.date} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-6 py-4">{rec.date}</td>
-                      <td className="px-6 py-4">
-                        <span
-                          className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                            rec.status === "Present"
-                              ? "bg-green-100 text-green-700"
-                              : "bg-red-100 text-red-700"
-                          }`}
-                        >
-                          {rec.status}
-                        </span>
+                <tbody className="divide-y divide-surface-100">
+                  {records.map((rec, i) => (
+                    <motion.tr
+                      key={rec.date}
+                      initial={{ opacity: 0, y: 5 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.02 }}
+                      className="hover:bg-surface-50/80 transition-colors"
+                    >
+                      <td className="px-6 py-4 text-surface-900 font-medium">
+                        {new Date(rec.date + "T00:00:00").toLocaleDateString(
+                          "en-US",
+                          {
+                            weekday: "short",
+                            year: "numeric",
+                            month: "short",
+                            day: "numeric",
+                          },
+                        )}
                       </td>
-                    </tr>
+                      <td className="px-6 py-4">
+                        <Badge variant={rec.status}>{rec.status}</Badge>
+                      </td>
+                    </motion.tr>
                   ))}
                 </tbody>
               </table>
